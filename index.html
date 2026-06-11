@@ -14,6 +14,11 @@
       display: none !important;
     }
 
+    html {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
+
     body {
       margin: 0;
       min-height: 100vh;
@@ -25,6 +30,9 @@
       color: #222;
       overflow: hidden;
       touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     .app {
@@ -90,6 +98,9 @@
       justify-content: center;
       align-items: center;
       overflow: visible;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
     .avatar-wrap {
@@ -100,7 +111,10 @@
       overflow: hidden;
       cursor: pointer;
       user-select: none;
-      touch-action: manipulation;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
       transition: transform 0.08s ease;
       border: 8px solid #fff;
       background: #f2f2f2;
@@ -273,6 +287,22 @@
     let count = Number(localStorage.getItem('punchCount') || 0);
     countEl.textContent = count;
 
+    let lastTouchEndTime = 0;
+    document.addEventListener('touchend', (event) => {
+      const now = Date.now();
+      const target = event.target;
+      const isControl = target.closest('button, label, input');
+      if (!isControl && now - lastTouchEndTime <= 350) {
+        event.preventDefault();
+      }
+      lastTouchEndTime = now;
+    }, { passive: false });
+
+    document.addEventListener('gesturestart', (event) => {
+      event.preventDefault();
+    });
+
+
     const savedAvatar = localStorage.getItem('customAvatar');
     if (savedAvatar) {
       showAvatar(savedAvatar);
@@ -297,9 +327,9 @@
     });
 
     function showAvatar(src) {
-      avatar.src = src;
-      avatar.hidden = false;
       placeholder.hidden = true;
+      avatar.hidden = false;
+      avatar.src = src;
     }
 
     avatar.addEventListener('error', () => {
@@ -318,9 +348,13 @@
     resetBtn.addEventListener('click', () => {
       localStorage.removeItem('customAvatar');
       localStorage.removeItem('punchCount');
+
+      avatarWrap.classList.remove('shake');
       avatar.hidden = true;
-      avatar.src = '';
+      avatar.removeAttribute('src');
       placeholder.hidden = false;
+
+      avatarInput.value = '';
       count = 0;
       countEl.textContent = count;
     });
