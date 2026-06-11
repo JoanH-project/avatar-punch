@@ -304,6 +304,7 @@
 
     let soundEnabled = localStorage.getItem('soundEnabled') !== 'false';
     let audioContext = null;
+    let audioUnlocked = false;
     soundBtn.textContent = soundEnabled ? '音效：开' : '音效：关';
 
     let count = Number(localStorage.getItem('punchCount') || 0);
@@ -337,6 +338,9 @@
         event.preventDefault();
       });
     });
+
+    document.addEventListener('touchstart', unlockAudio, { once: true, passive: true });
+    document.addEventListener('click', unlockAudio, { once: true });
 
     const savedAvatar = localStorage.getItem('customAvatar');
     if (savedAvatar) {
@@ -377,7 +381,9 @@
       soundEnabled = !soundEnabled;
       localStorage.setItem('soundEnabled', String(soundEnabled));
       soundBtn.textContent = soundEnabled ? '音效：开' : '音效：关';
-      if (soundEnabled) playPunchSound(true);
+      if (soundEnabled) {
+        unlockAudio().then(() => playPunchSound(true));
+      }
     });
 
     resetBtn.addEventListener('click', () => {
@@ -470,18 +476,36 @@
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return null;
       if (!audioContext) audioContext = new AudioContextClass();
-      if (audioContext.state === 'suspended') audioContext.resume();
       return audioContext;
+    }
+
+    function unlockAudio() {
+      const ctx = getAudioContext();
+      if (!ctx) return Promise.resolve(null);
+
+      const resumePromise = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
+
+      return resumePromise.then(() => {
+        if (!audioUnlocked) {
+          const buffer = ctx.createBuffer(1, 1, 22050);
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.start(0);
+          audioUnlocked = true;
+        }
+        return ctx;
+      }).catch(() => ctx);
     }
 
     function playPunchSound(isPreview = false) {
       if (!soundEnabled && !isPreview) return;
 
-      const ctx = getAudioContext();
-      if (!ctx) return;
+      unlockAudio().then((ctx) => {
+        if (!ctx) return;
 
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const filter = ctx.createBiquadFilter();
 
@@ -500,8 +524,9 @@
       filter.connect(gain);
       gain.connect(ctx.destination);
 
-      osc.start(now);
-      osc.stop(now + 0.14);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      });
     }
   </script>
 </body>
